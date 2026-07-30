@@ -7,5 +7,3 @@ class OSFVError(Exception):
     report the problem rather than letting a traceback reach the user. A bug in
     the library itself still raises a plain exception and surfaces as one.
     """
-
-    pass

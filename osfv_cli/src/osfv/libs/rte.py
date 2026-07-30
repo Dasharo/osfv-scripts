@@ -1,15 +1,14 @@
 import os
 import sys
 import time
+from typing import ClassVar
 
 import paramiko
 import requests
-import yaml
-from importlib_resources import files
+
 from osfv.libs.errors import OSFVError
 from osfv.libs.models import Models
 from osfv.libs.rtectrl_api import rtectrl
-from voluptuous import Any, Optional, Required, Schema
 
 
 class RTE(rtectrl):
@@ -52,7 +51,7 @@ class RTE(rtectrl):
     # Pins a model config may reassign through its `gpio` block, mapped to the
     # attribute holding the default. What is wired where is a property of the
     # bench, not of the RTE, so anything on a header can be moved.
-    GPIO_CONFIG_PINS = {
+    GPIO_CONFIG_PINS: ClassVar[dict[str, str]] = {
         "relay": "GPIO_RELAY",
         "reset": "GPIO_RESET",
         "power": "GPIO_POWER",
@@ -163,9 +162,8 @@ class RTE(rtectrl):
             )
         if not self.sonoff_sanity_check():
             raise SonoffNotFound(
-                exit(
-                    f"Missing value for 'sonoff_ip' or Sonoff not found "
-                    f"in SnipeIT"
+                sys.exit(
+                    "Missing value for 'sonoff_ip' or Sonoff not found in SnipeIT"
                 )
             )
 
@@ -378,12 +376,12 @@ class RTE(rtectrl):
             self.sonoff.turn_on()
             state = self.sonoff.get_state()
             if state != self.PSU_STATE_ON:
-                raise Exception("Failed to power control ON")
+                raise OSFVError("Failed to power control ON")
         elif self.dut_data["pwr_ctrl"]["relay"] is True:
             self.relay_set(self.PSU_STATE_ON)
             state = self.relay_get()
             if state != self.PSU_STATE_ON:
-                raise Exception("Failed to power control ON")
+                raise OSFVError("Failed to power control ON")
         time.sleep(5)
 
     def psu_off(self):
@@ -402,12 +400,12 @@ class RTE(rtectrl):
             self.sonoff.turn_off()
             state = self.sonoff.get_state()
             if state != self.PSU_STATE_OFF:
-                raise Exception("Failed to power control OFF")
+                raise OSFVError("Failed to power control OFF")
         elif self.dut_data["pwr_ctrl"]["relay"] is True:
             self.relay_set(self.PSU_STATE_OFF)
             state = self.relay_get()
             if state != self.PSU_STATE_OFF:
-                raise Exception("Failed to power control OFF")
+                raise OSFVError("Failed to power control OFF")
         time.sleep(2)
 
     def psu_get(self):
@@ -478,7 +476,7 @@ class RTE(rtectrl):
             if self.dut_data["pwr_ctrl"].get("discharge_psu", True):
                 self.discharge_psu()
         else:
-            exit(
+            sys.exit(
                 f"Power state: '{power_state}' is not supported. Please check "
                 f"model config."
             )
@@ -517,11 +515,10 @@ class RTE(rtectrl):
             layout_content += f"{region['range']} {region['name']}\n"
 
         # Create temporary file
-        temp_file = tempfile.NamedTemporaryFile(
+        with tempfile.NamedTemporaryFile(
             mode="w", suffix=".txt", delete=False
-        )
-        temp_file.write(layout_content)
-        temp_file.close()
+        ) as temp_file:
+            temp_file.write(layout_content)
 
         return temp_file.name
 
@@ -654,10 +651,10 @@ class RTE(rtectrl):
         # Set chip explicitly, if defined in model configuration
         model = self.flash_target_data().get("model")
         if model:
-            args = " ".join(["-c", model])
+            args = f"-c {model}"
 
         if extra_args:
-            args = " ".join([args, extra_args])
+            args = f"{args} {extra_args}"
 
         return args
 
@@ -718,7 +715,7 @@ class RTE(rtectrl):
         Returns:
             int: The return code from the flashrom command execution.
         """
-        args = self.flash_create_args(f"-E")
+        args = self.flash_create_args("-E")
         return self.flash_cmd(args)
 
     def flash_write(self, write_file, bios=False, fmap_regions=None):
@@ -771,9 +768,11 @@ class RTE(rtectrl):
         rc = self.flash_cmd(args, write_file=write_file)
         time.sleep(2)
 
-        if "reset_cmos" in self.dut_data:
-            if self.dut_data["reset_cmos"] == True:
-                self.reset_cmos()
+        if (
+            "reset_cmos" in self.dut_data
+            and self.dut_data["reset_cmos"] == True
+        ):
+            self.reset_cmos()
         return rc
 
     def sonoff_sanity_check(self):

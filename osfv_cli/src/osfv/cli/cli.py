@@ -13,6 +13,11 @@ from typing import Annotated, Literal
 import pexpect
 import requests
 import typer
+from typer import Argument, Context, Option
+from typer._click.core import Context as ClickContext
+from typer._click.exceptions import NoArgsIsHelpError, UsageError
+from typer.core import TyperGroup
+
 from osfv.libs import utils
 from osfv.libs.errors import OSFVError
 from osfv.libs.models import Models
@@ -21,9 +26,6 @@ from osfv.libs.rte_factory import new_rte
 from osfv.libs.snipeit_api import SnipeIT
 from osfv.libs.sonoff_api import SonoffDevice
 from osfv.libs.zabbix import Zabbix
-from typer import Argument, Context, Option
-from typer._click.exceptions import NoArgsIsHelpError, UsageError
-from typer.core import TyperGroup
 
 
 class API:
@@ -141,13 +143,13 @@ apis = API()
 
 
 def _print_help_on_usage_error(
-    error: UsageError, ctx: typer.Context | None
+    error: UsageError, ctx: ClickContext | None
 ) -> None:
     """Print the full help of the command a usage error is about
 
     Args:
         error (UsageError): The error, printed by Typer once it propagates
-        ctx (typer.Context | None): Context of the command the error is about,
+        ctx (ClickContext | None): Context of the command the error is about,
             used when the error does not carry one itself
 
     Clears error.ctx afterwards: the help already starts with the usage line,
@@ -167,7 +169,7 @@ def _print_help_on_usage_error(
         typer.echo(help_text)
     error.ctx = None
     # The enclosing groups see the error on its way up, print it only once
-    error.help_shown = True  # type: ignore[attr-defined]
+    error.help_shown = True  # ty: ignore[invalid-assignment]
 
 
 class HelpOnUsageErrorGroup(TyperGroup):
@@ -550,9 +552,7 @@ def update_zabbix_assets():
             for s in forbidden_symbols:
                 new_key = new_key.replace(s, "_")
 
-            snipeit_assets[new_key] = snipeit_assets.pop(
-                snipeit_assets_keys[i]
-            )
+            snipeit_assets[new_key] = snipeit_assets.pop(snipeit_assets_keys[i])
 
     if snipeit_configuration_error:
         print(
@@ -575,9 +575,7 @@ def update_zabbix_assets():
     ):
         update_available = True
 
-    common_keys = set(snipeit_assets.keys()) & set(
-        current_zabbix_assets.keys()
-    )
+    common_keys = set(snipeit_assets.keys()) & set(current_zabbix_assets.keys())
 
     if keys_not_present_in_zabbix.__len__() > 0:
         print("Assets not present in Zabbix (these will be added):")
@@ -704,8 +702,7 @@ def check_in_my(
         category = ((asset.get("category") or {}).get("name") or "").lower()
         name = (asset.get("name") or "").lower()
         if any(
-            marker in name or marker in category
-            for marker in markers_to_ignore
+            marker in name or marker in category for marker in markers_to_ignore
         ):
             ignored_assets.append(asset)
         else:
@@ -1268,9 +1265,7 @@ def flash_write(
     ] = Path("write.rom"),
     bios: Annotated[
         bool,
-        Option(
-            "--bios", "-b", help='Adds "-i bios --ifd" to flashrom command'
-        ),
+        Option("--bios", "-b", help='Adds "-i bios --ifd" to flashrom command'),
     ] = False,
     dry_mecheck: Annotated[
         bool,
@@ -1345,16 +1340,12 @@ def sonoff_setup(
         if not rte_ip:
             print("Either sonoff_ip or rte_ip is required")
             raise typer.Exit(1)
-        sonoff_ip = apis.get_or_create_snipeit().get_sonoff_ip_by_rte_ip(
-            rte_ip
-        )
+        sonoff_ip = apis.get_or_create_snipeit().get_sonoff_ip_by_rte_ip(rte_ip)
         if not sonoff_ip:
             print(f"No Sonoff Device found with RTE IP: {rte_ip}")
             raise typer.Exit(1)
 
-    asset_id = apis.get_or_create_snipeit().get_asset_id_by_sonoff_ip(
-        sonoff_ip
-    )
+    asset_id = apis.get_or_create_snipeit().get_asset_id_by_sonoff_ip(sonoff_ip)
     if asset_id is None:
         print(f"No asset found with Sonoff IP: {sonoff_ip}")
         raise typer.Exit(1)
@@ -1638,9 +1629,7 @@ def get_zabbix_compatible_assets_from_asset(asset):
             if field_name in ["RTE IP", "Sonoff IP", "PiKVM IP"]:
                 field_value = field_data.get("value")
                 if field_value:
-                    key = f"{asset['asset_tag']}_{field_name}".replace(
-                        " ", "_"
-                    )
+                    key = f"{asset['asset_tag']}_{field_name}".replace(" ", "_")
                     result[key] = field_value
     return result
 

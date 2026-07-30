@@ -1,4 +1,5 @@
 import time
+from typing import ClassVar
 
 from osfv.libs.rte import (
     RTE,
@@ -48,7 +49,7 @@ class SPIMuxRTE(RTE):
     GPIO_MUX_SELECT = 16  # 2:1 mux select
     GPIO_PWR_LED = 17  # DUT power LED readback
 
-    GPIO_CONFIG_PINS = {
+    GPIO_CONFIG_PINS: ClassVar[dict[str, str]] = {
         **RTE.GPIO_CONFIG_PINS,
         "mux_enable": "GPIO_MUX_ENABLE",
         "mux_select": "GPIO_MUX_SELECT",
@@ -73,8 +74,11 @@ class SPIMuxRTE(RTE):
     # Mux branch, the `mux` id a model config gives a flash, to the select level
     # routing to it and the attribute holding its load-switch pin. The levels
     # come from the mux part, so unlike the pins they are not configurable.
-    MUX_BRANCH_SELECT = {1: "low", 2: "high"}
-    MUX_BRANCH_POWER_PIN = {1: "GPIO_SPI_1_POWER", 2: "GPIO_SPI_2_POWER"}
+    MUX_BRANCH_SELECT: ClassVar[dict[int, str]] = {1: "low", 2: "high"}
+    MUX_BRANCH_POWER_PIN: ClassVar[dict[int, str]] = {
+        1: "GPIO_SPI_1_POWER",
+        2: "GPIO_SPI_2_POWER",
+    }
 
     # Branch the mux select rests on while idle. Resting it on SPI_2 holds that
     # flash's owner off even with the mux disabled, which on a BenchRack freezes

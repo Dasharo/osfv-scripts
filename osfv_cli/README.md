@@ -340,6 +340,9 @@ follows:
     supplies this flash while flashing it. Set it false for a flash its own
     board powers, and neither the SPI Vcc rail nor the flash's load switch is
     touched.
+    + `layout` - optional. Layout entries
+        - `name` - required, name of the layout entry
+        - `range` - required, range of this entry
 
   ```yaml
   spi_mux: true
@@ -357,7 +360,9 @@ follows:
   ```
 
   An RTE with a single flash may instead keep the older mapping form, which
-  describes that one flash and needs no `target`; it is addressed as `host`:
+  describes that one flash and needs no `target`; it is addressed as `host`.
+  It takes the same fields as a list entry, apart from `target`, `mux` and
+  `power`:
 
   ```yaml
   flash_chip:
@@ -368,7 +373,7 @@ follows:
 - `programmer`:
 
     + `name`- required; name of the programmer connected to the platform; supported
-    values: `rte_1_0`, `rte_1_1`, `ch341a`
+    values: `rte_1_0`, `rte_1_1`, `ch341a`, `dediprog`
 
 - `pwr_ctrl`:
 
@@ -377,6 +382,13 @@ follows:
     power control.
     + `flashing_power_state` - required; defines a power state the platform
     needs to be in for SPI flashing; supported values: `"S5"`, `"G3"`
+    + `discharge_psu` - optional; true or false (true by default), whether to
+    discharge PSU after powering it off.
+
+- `pwr_led`, optional, a DUT without it is treated as `active high`:
+
+    + `polarity` - required, power LED GPIO polarity, `"active high"` or
+    `"active low"`. Active low means the DUT is on when the GPIO is low.
 
 - `reset_cmos`: - optional; true or false (false by default), whether CMOS reset
   is required after flashing.

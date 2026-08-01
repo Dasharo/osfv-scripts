@@ -466,18 +466,26 @@ uv tool install --force --editable .
 Every `osfv_cli` call then runs the files in the repository. Run `make install`
 to go back to a regular installation.
 
-## Tests
+Make sure to install `pre-commit` and its git hooks before committing any
+changes:
 
-OSFV CLI tests can be found in the `test` directory.
-The tests are written in [Robot Framework](https://robotframework.org/),
+```sh
+uv tool install pre-commit
+pre-commit install
+```
 
 ### Dependencies
 
-Install the test dependencies:
+Before starting development make sure to install `dev` and `test` dependencies
 
 ```shell
-uv sync --group test
+uv sync --all-groups
 ```
+
+### Tests
+
+OSFV CLI tests can be found in the `test` directory.
+The tests are written in [Robot Framework](https://robotframework.org/),
 
 ### Required configs
 

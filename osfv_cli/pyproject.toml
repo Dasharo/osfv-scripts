@@ -25,12 +25,20 @@ dependencies = [
 test = [
     "robotframework (>=7.2,<8.0)"
 ]
+dev = [
+    "ruff (>=0.16.1,<0.17.0)",
+    "ty (>=0.0.65,<0.0.66)",
+]
 
 [project.scripts]
 osfv_cli = "osfv.cli.cli:main"
 
 [tool.poetry]
 include = ["src/models/*.yml"]
+
+[tool.uv]
+# `uv sync` and `uv run` install no dependency group unless asked to
+default-groups = []
 
 [tool.ruff]
 line-length = 80

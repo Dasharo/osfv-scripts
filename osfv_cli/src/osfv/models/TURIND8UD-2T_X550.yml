@@ -1,4 +1,5 @@
 ---
+# $schema: ./schema/model_schema.yml
 # The board is on an RTE with the SPI mux extension (a BenchRack): both flashes
 # share one SPI bus behind a 2:1 mux, one flash per SPI header.
 spi_mux: true

@@ -503,3 +503,27 @@ When all the prerequisites are met, the test can be run:
 ```shell
 uv run robot test
 ```
+
+### Model schema
+
+We are using
+[model_schema.yml](./src/osfv/models/schema/model_schema.yml) as our
+main YAML schema for flashing configuration.
+
+After modifying the schema make sure all checks still pass after schema change:
+
+- Validate models with new schema
+
+    ```sh
+    make validate-schema
+    ```
+
+- Python linters and type checkers
+
+    ```sh
+    uv run ruff check
+    uv run ruff format --check
+    uv run ty check
+    ```
+
+You can also run `pre-commit run -a` to run all checks (and more) automatically.

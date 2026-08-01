@@ -19,6 +19,8 @@ class Models:
         file_path = os.path.join(files("osfv"), "models")
 
         for roots, dirs, filenames in os.walk(file_path):
+            # Models are at the top level only, schema/ holds their schema
+            dirs.clear()
             name_field_len = len(max(filenames, key=len)) + 2
             row_form = "{model_name: <" + str(name_field_len) + "}{status}"
             print(

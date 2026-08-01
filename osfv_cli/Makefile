@@ -19,4 +19,9 @@ clean:
 
 all: build install
 
-.PHONY: install uninstall build clean
+validate-schema:
+	uv run --group dev check-jsonschema \
+		--schemafile "$(REPO_ROOT)/src/osfv/models/schema/model_schema.yml" \
+		"$(REPO_ROOT)"/src/osfv/models/*.yml
+
+.PHONY: install uninstall build clean validate-schema

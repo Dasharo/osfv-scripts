@@ -1841,19 +1841,7 @@ h2 = ["h2 (>=4,<5)"]
 socks = ["pysocks (>=1.5.6,!=1.5.7,<2.0)"]
 zstd = ["zstandard (>=0.18.0)"]
 
-[[package]]
-name = "voluptuous"
-version = "0.15.2"
-description = "Python data validation library"
-optional = false
-python-versions = ">=3.9"
-groups = ["main"]
-files = [
-    {file = "voluptuous-0.15.2-py3-none-any.whl", hash = "sha256:016348bc7788a9af9520b1764ebd4de0df41fe2138ebe9e06fa036bf86a65566"},
-    {file = "voluptuous-0.15.2.tar.gz", hash = "sha256:6ffcab32c4d3230b4d2af3a577c87e1908a714a11f6f95570456b1849b0279aa"},
-]
-
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.13"
-content-hash = "214cfb32895622fab32025fc1592d15afdc2bb6cee8d8c9d899fcb134780e5e8"
+content-hash = "7dfc4015d5369be2d0fcae0369240e34f80a8f82fa1fad7f5a817ef887556afd"

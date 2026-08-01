@@ -16,6 +16,6 @@ def new_rte(rte_ip, dut_model, sonoff):
     Returns:
         RTE: A driver for the RTE, either RTE itself or a subclass of it.
     """
-    dut_data = Models().load_model_data(dut_model)[1]
-    driver = SPIMuxRTE if dut_data.get("spi_mux") else RTE
+    dut_data = Models().load_model_data(dut_model)
+    driver = SPIMuxRTE if dut_data.spi_mux else RTE
     return driver(rte_ip, dut_model, sonoff)

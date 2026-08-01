@@ -21,6 +21,7 @@ from typer.core import TyperGroup
 from osfv.libs import utils
 from osfv.libs.errors import OSFVError
 from osfv.libs.models import Models
+from osfv.libs.models_gen import Polarity
 from osfv.libs.rte import RTE
 from osfv.libs.rte_factory import new_rte
 from osfv.libs.snipeit_api import SnipeIT
@@ -1108,8 +1109,7 @@ def check_pwr_led(ctx: Context):
     rte = apis.rte_api
     # The pin is per-bench, so read it off the instance, not the class.
     state = rte.gpio_get(rte.GPIO_PWR_LED)
-    polarity = rte.dut_data.get("pwr_led", {}).get("polarity")
-    if polarity and polarity == "active low":
+    if rte.dut_data.pwr_led.polarity == Polarity.active_low:
         if state == "high":
             state = "low"
         else:

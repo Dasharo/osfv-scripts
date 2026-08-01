@@ -3,6 +3,7 @@ from robot.api.deco import keyword, library
 
 from osfv.libs import utils
 from osfv.libs.models import UnsupportedDUTModel
+from osfv.libs.models_gen import Polarity
 from osfv.libs.rte_factory import new_rte
 from osfv.libs.snipeit_api import SnipeIT
 
@@ -385,8 +386,7 @@ class RobotRTE:
     def rte_check_power_led(self):
         # The pin is per-bench, so read it off the instance, not the class.
         state = self.rte.gpio_get(self.rte.GPIO_PWR_LED)
-        polarity = self.rte.dut_data.get("pwr_led", {}).get("polarity")
-        if polarity and polarity == "active low":
+        if self.rte.dut_data.pwr_led.polarity == Polarity.active_low:
             if state == "high":
                 state = "low"
             else:

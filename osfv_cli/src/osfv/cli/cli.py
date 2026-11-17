@@ -648,6 +648,13 @@ def check_out_asset(
             help="Don't allow the asset to be already checked out by you",
         ),
     ] = False,
+    note: Annotated[
+        str | None,
+        Option(
+            "--note",
+            help="Checkout note",
+        ),
+    ] = None,
 ):
     """Check out an asset by providing the Asset ID or RTE IP
 
@@ -655,7 +662,7 @@ def check_out_asset(
     """
     snipeit_api = apis.get_or_create_snipeit()
     asset_id = validate_and_return_asset_id(snipeit_api, asset_id, rte_ip)
-    _check_out_asset(snipeit_api, asset_id, strict)
+    _check_out_asset(snipeit_api, asset_id, strict, note)
 
 
 @snipeit_t.command("check_in")
@@ -1472,7 +1479,10 @@ def validate_and_return_asset_id(
 
 
 def _check_out_asset(
-    snipeit_api: SnipeIT, asset_id: int, strict: bool = False
+    snipeit_api: SnipeIT,
+    asset_id: int,
+    strict: bool = False,
+    note: str | None = None,
 ) -> bool:
     """Check out an asset by providing the Asset ID
 
@@ -1484,6 +1494,7 @@ def _check_out_asset(
         strict (bool): If True, do not accept an asset already being checked
             out by you. Useful when one account is used in parallel threads
             to avoid collisions.
+        note (str | None): Checkout note
 
     Raises:
         typer.Exit: If check-out failed
@@ -1491,7 +1502,9 @@ def _check_out_asset(
     Returns:
         bool: True if asset was already checked-out
     """
-    success, data, already_checked_out = snipeit_api.check_out_asset(asset_id)
+    success, data, already_checked_out = snipeit_api.check_out_asset(
+        asset_id, note
+    )
 
     if already_checked_out:
         if strict:

@@ -450,7 +450,7 @@ class SnipeIT:
         # No asset found with matching PiKVM IP
         return None
 
-    def check_out_asset(self, asset_id):
+    def check_out_asset(self, asset_id, note=None):
         """
         Checks out an asset to the current user.
 
@@ -461,6 +461,7 @@ class SnipeIT:
 
         Args:
             asset_id (str): The unique identifier of the asset to be checked out.
+            note (str): Checkout note.
 
         Returns:
             tuple:
@@ -487,6 +488,8 @@ class SnipeIT:
             "assigned_user": self.cfg_user_id,
             "checkout_to_type": "user",
         }
+        if note:
+            data["note"] = note
         success, response = self._request_post(
             f"{self.cfg_api_url}/hardware/{asset_id}/checkout",
             json=data,

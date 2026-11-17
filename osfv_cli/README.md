@@ -124,6 +124,8 @@ just some examples.
   osfv_cli snipeit check_out --asset_id 123
   ```
 
+  Pass `--note "<text>"` to add a checkout note.
+
 - Check in an asset (by asset ID):
 
   ```shell

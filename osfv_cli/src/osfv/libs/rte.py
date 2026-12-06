@@ -1,15 +1,16 @@
 import os
 import sys
 import time
+from typing import ClassVar
 
 import paramiko
 import requests
-import yaml
-from importlib_resources import files
+
 from osfv.libs.errors import OSFVError
 from osfv.libs.models import Models
+from osfv.libs.models_gen import FlashTarget
 from osfv.libs.rtectrl_api import rtectrl
-from voluptuous import Any, Optional, Required, Schema
+from osfv.libs.sonoff_api import SonoffDevice
 
 
 class RTE(rtectrl):
@@ -52,7 +53,7 @@ class RTE(rtectrl):
     # Pins a model config may reassign through its `gpio` block, mapped to the
     # attribute holding the default. What is wired where is a property of the
     # bench, not of the RTE, so anything on a header can be moved.
-    GPIO_CONFIG_PINS = {
+    GPIO_CONFIG_PINS: ClassVar[dict[str, str]] = {
         "relay": "GPIO_RELAY",
         "reset": "GPIO_RESET",
         "power": "GPIO_POWER",
@@ -87,7 +88,7 @@ class RTE(rtectrl):
             id is out of range, or the id is of the wrong kind for how the
             driver drives that line.
         """
-        for name, gpio_no in self.dut_data.get("gpio", {}).items():
+        for name, gpio_no in (self.dut_data.gpio or {}).items():
             attribute = self.GPIO_CONFIG_PINS.get(name)
             if not attribute:
                 raise InvalidGPIOAssignment(
@@ -128,11 +129,11 @@ class RTE(rtectrl):
                 )
             assigned[gpio_no] = name
 
-    def __init__(self, rte_ip, dut_model, sonoff):
+    def __init__(self, rte_ip: str, dut_model: str, sonoff: SonoffDevice):
         self.models = Models()
         self.rte_ip = rte_ip
         self.dut_model = dut_model
-        self.dut_data = self.models.load_model_data(self.dut_model)[1]
+        self.dut_data = self.models.load_model_data(self.dut_model)
         self.sonoff = sonoff
         # Flashes this RTE can address, keyed by target name. The first one
         # the model config lists is the default; the schema rejects a config
@@ -140,8 +141,8 @@ class RTE(rtectrl):
         self.flash_targets = self.models.flash_targets(self.dut_data)
         self.flash_target = next(iter(self.flash_targets))
         self.apply_gpio_config()
-        muxed = self.dut_data.get("spi_mux") or any(
-            "mux" in flash for flash in self.flash_targets.values()
+        muxed = self.dut_data.spi_mux or any(
+            flash.mux is not None for flash in self.flash_targets.values()
         )
         if muxed and not self.SUPPORTS_SPI_MUX:
             raise UnsupportedSPIMux(
@@ -149,7 +150,7 @@ class RTE(rtectrl):
                 f"which this driver has no mux control for. An RTE with the "
                 f"SPI mux extension needs 'spi_mux: true' in its config"
             )
-        programmer = self.dut_data["programmer"]["name"]
+        programmer = self.dut_data.programmer.name
         if muxed and programmer != self.MUX_PROGRAMMER:
             # The mux is an add-on PCB for RTE v1.1.0 and later, so no other
             # programmer can be driving one. The schema accepts every
@@ -163,9 +164,8 @@ class RTE(rtectrl):
             )
         if not self.sonoff_sanity_check():
             raise SonoffNotFound(
-                exit(
-                    f"Missing value for 'sonoff_ip' or Sonoff not found "
-                    f"in SnipeIT"
+                sys.exit(
+                    "Missing value for 'sonoff_ip' or Sonoff not found in SnipeIT"
                 )
             )
 
@@ -189,7 +189,7 @@ class RTE(rtectrl):
             )
         self.flash_target = target
 
-    def flash_target_data(self, target=None):
+    def flash_target_data(self, target: str | None = None) -> FlashTarget:
         """
         Returns the flash chip configuration for a target.
 
@@ -198,8 +198,7 @@ class RTE(rtectrl):
             currently selected target.
 
         Returns:
-            dict: The flash configuration ("model", "voltage", "size", and on a
-            mux RTE "mux" and "power").
+            FlashTarget: The flash configuration.
         """
         return self.flash_targets[target or self.flash_target]
 
@@ -218,7 +217,7 @@ class RTE(rtectrl):
         Raises:
             FlashImageSizeMismatch: If the image size does not match the flash.
         """
-        expected = self.flash_target_data().get("size")
+        expected = self.flash_target_data().size
         if not expected:
             return
         size = os.path.getsize(fw_file)
@@ -334,7 +333,7 @@ class RTE(rtectrl):
         Returns:
             None.
         """
-        voltage = self.flash_target_data()["voltage"]
+        voltage = self.flash_target_data().voltage
 
         if voltage == "1.8V":
             state = "high-z"
@@ -374,16 +373,16 @@ class RTE(rtectrl):
         Returns:
             None.
         """
-        if self.dut_data["pwr_ctrl"]["sonoff"] is True:
+        if self.dut_data.pwr_ctrl.sonoff:
             self.sonoff.turn_on()
             state = self.sonoff.get_state()
             if state != self.PSU_STATE_ON:
-                raise Exception("Failed to power control ON")
-        elif self.dut_data["pwr_ctrl"]["relay"] is True:
+                raise OSFVError("Failed to power control ON")
+        elif self.dut_data.pwr_ctrl.relay:
             self.relay_set(self.PSU_STATE_ON)
             state = self.relay_get()
             if state != self.PSU_STATE_ON:
-                raise Exception("Failed to power control ON")
+                raise OSFVError("Failed to power control ON")
         time.sleep(5)
 
     def psu_off(self):
@@ -398,16 +397,16 @@ class RTE(rtectrl):
             None.
         """
         # TODO: rework using abstract interfaces for power control?
-        if self.dut_data["pwr_ctrl"]["sonoff"] is True:
+        if self.dut_data.pwr_ctrl.sonoff:
             self.sonoff.turn_off()
             state = self.sonoff.get_state()
             if state != self.PSU_STATE_OFF:
-                raise Exception("Failed to power control OFF")
-        elif self.dut_data["pwr_ctrl"]["relay"] is True:
+                raise OSFVError("Failed to power control OFF")
+        elif self.dut_data.pwr_ctrl.relay:
             self.relay_set(self.PSU_STATE_OFF)
             state = self.relay_get()
             if state != self.PSU_STATE_OFF:
-                raise Exception("Failed to power control OFF")
+                raise OSFVError("Failed to power control OFF")
         time.sleep(2)
 
     def psu_get(self):
@@ -422,9 +421,9 @@ class RTE(rtectrl):
             or None if no valid PSU state is found.
         """
         state = None
-        if self.dut_data["pwr_ctrl"]["sonoff"] is True:
+        if self.dut_data.pwr_ctrl.sonoff:
             state = self.sonoff.get_state()
-        elif self.dut_data["pwr_ctrl"]["relay"] is True:
+        elif self.dut_data.pwr_ctrl.relay:
             state = self.relay_get()
         return state
 
@@ -475,10 +474,10 @@ class RTE(rtectrl):
         elif power_state == "G3":
             # Turn off the PSU/AC brick to put device into G3
             self.psu_off()
-            if self.dut_data["pwr_ctrl"].get("discharge_psu", True):
+            if self.dut_data.pwr_ctrl.discharge_psu:
                 self.discharge_psu()
         else:
-            exit(
+            sys.exit(
                 f"Power state: '{power_state}' is not supported. Please check "
                 f"model config."
             )
@@ -506,7 +505,7 @@ class RTE(rtectrl):
         import tempfile
 
         # Get layout from model file
-        layout_data = self.flash_target_data().get("layout")
+        layout_data = self.flash_target_data().layout
 
         if not layout_data:
             raise ValueError("Layout data is missing - this should not happen")
@@ -514,14 +513,13 @@ class RTE(rtectrl):
         # Build layout from model file data
         layout_content = ""
         for region in layout_data:
-            layout_content += f"{region['range']} {region['name']}\n"
+            layout_content += f"{region.range} {region.name}\n"
 
         # Create temporary file
-        temp_file = tempfile.NamedTemporaryFile(
+        with tempfile.NamedTemporaryFile(
             mode="w", suffix=".txt", delete=False
-        )
-        temp_file.write(layout_content)
-        temp_file.close()
+        ) as temp_file:
+            temp_file.write(layout_content)
 
         return temp_file.name
 
@@ -535,12 +533,12 @@ class RTE(rtectrl):
             write_file (str, optional): Path to the firmware file to be written to the DUT. Defaults to None.
 
         Returns:
-            None.
+            int: flashrom return code.
         """
         try:
             self.pwr_ctrl_before_flash(
-                self.dut_data["programmer"]["name"],
-                self.dut_data["pwr_ctrl"]["flashing_power_state"],
+                self.dut_data.programmer.name,
+                self.dut_data.pwr_ctrl.flashing_power_state,
             )
         except requests.exceptions.ConnectionError as e:
             print(f"Failed to change power state while flashing: {e}")
@@ -562,7 +560,7 @@ class RTE(rtectrl):
             scp = ssh.open_sftp()
 
             # Transfer layout file if needed (only for write operations)
-            layout_data = self.flash_target_data().get("layout")
+            layout_data = self.flash_target_data().layout
             if layout_data and write_file:
                 local_layout_path = self.create_layout_file()
                 remote_layout_path = self.FLASHROM_LAYOUT_PATH
@@ -577,9 +575,9 @@ class RTE(rtectrl):
             scp.close()
 
             # Execute the flashrom command
-            if self.dut_data["programmer"]["name"] == "ch341a":
+            if self.dut_data.programmer.name == "ch341a":
                 flashrom_programmer = self.PROGRAMMER_CH341A
-            elif self.dut_data["programmer"]["name"] == "dediprog":
+            elif self.dut_data.programmer.name == "dediprog":
                 flashrom_programmer = self.PROGRAMMER_DEDIPROG
             else:
                 flashrom_programmer = self.PROGRAMMER_RTE
@@ -588,7 +586,11 @@ class RTE(rtectrl):
                 programmer=flashrom_programmer, args=args
             )
             print(f"Executing command: {command}")
-            channel = ssh.get_transport().open_session()
+            transport = ssh.get_transport()
+            assert transport is not None, (
+                "Failed to get SSHClient Transport object"
+            )
+            channel = transport.open_session()
             channel.exec_command(command)
 
             # Print the command output in real-time
@@ -628,7 +630,7 @@ class RTE(rtectrl):
                 scp.close()
 
         finally:
-            self.pwr_ctrl_after_flash(self.dut_data["programmer"]["name"])
+            self.pwr_ctrl_after_flash(self.dut_data.programmer.name)
 
             # Close the SSH connection
             ssh.close()
@@ -652,12 +654,12 @@ class RTE(rtectrl):
         args = ""
 
         # Set chip explicitly, if defined in model configuration
-        model = self.flash_target_data().get("model")
+        model = self.flash_target_data().model
         if model:
-            args = " ".join(["-c", model])
+            args = f"-c {model}"
 
         if extra_args:
-            args = " ".join([args, extra_args])
+            args = f"{args} {extra_args}"
 
         return args
 
@@ -718,7 +720,7 @@ class RTE(rtectrl):
         Returns:
             int: The return code from the flashrom command execution.
         """
-        args = self.flash_create_args(f"-E")
+        args = self.flash_create_args("-E")
         return self.flash_cmd(args)
 
     def flash_write(self, write_file, bios=False, fmap_regions=None):
@@ -739,7 +741,7 @@ class RTE(rtectrl):
                 or with a model whose config defines a flash layout
         """
         # Check if this board needs layout file (from model file)
-        use_layout = self.flash_target_data().get("layout", False)
+        use_layout = self.flash_target_data().layout
 
         if fmap_regions and (bios or use_layout):
             raise ConflictingFlashRegions(
@@ -749,10 +751,11 @@ class RTE(rtectrl):
 
         self.check_image_size(write_file)
 
-        if "disable_wp" in self.dut_data:
+        if self.dut_data.disable_wp:
             args = self.flash_create_args("--wp-disable --wp-range=0x0,0x0")
             self.flash_cmd(args)
 
+        # TODO: this ignores layout items specified in model file
         if use_layout:
             args = self.flash_create_args(
                 f"-i bios -N -w {self.FW_PATH_WRITE} --layout {self.FLASHROM_LAYOUT_PATH}"
@@ -771,9 +774,8 @@ class RTE(rtectrl):
         rc = self.flash_cmd(args, write_file=write_file)
         time.sleep(2)
 
-        if "reset_cmos" in self.dut_data:
-            if self.dut_data["reset_cmos"] == True:
-                self.reset_cmos()
+        if self.dut_data.reset_cmos:
+            self.reset_cmos()
         return rc
 
     def sonoff_sanity_check(self):
@@ -786,7 +788,7 @@ class RTE(rtectrl):
         Returns:
             bool: True if the Sonoff is not used or the Sonoff IP is available; False otherwise.
         """
-        return not self.dut_data["pwr_ctrl"]["sonoff"] or self.sonoff.sonoff_ip
+        return not self.dut_data.pwr_ctrl.sonoff or self.sonoff.sonoff_ip
 
 
 class SPIWrongVoltage(OSFVError):

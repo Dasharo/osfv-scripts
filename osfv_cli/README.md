@@ -340,6 +340,9 @@ follows:
     supplies this flash while flashing it. Set it false for a flash its own
     board powers, and neither the SPI Vcc rail nor the flash's load switch is
     touched.
+    + `layout` - optional. Layout entries
+        - `name` - required, name of the layout entry
+        - `range` - required, range of this entry
 
   ```yaml
   spi_mux: true
@@ -357,7 +360,9 @@ follows:
   ```
 
   An RTE with a single flash may instead keep the older mapping form, which
-  describes that one flash and needs no `target`; it is addressed as `host`:
+  describes that one flash and needs no `target`; it is addressed as `host`.
+  It takes the same fields as a list entry, apart from `target`, `mux` and
+  `power`:
 
   ```yaml
   flash_chip:
@@ -368,7 +373,7 @@ follows:
 - `programmer`:
 
     + `name`- required; name of the programmer connected to the platform; supported
-    values: `rte_1_0`, `rte_1_1`, `ch341a`
+    values: `rte_1_0`, `rte_1_1`, `ch341a`, `dediprog`
 
 - `pwr_ctrl`:
 
@@ -377,6 +382,13 @@ follows:
     power control.
     + `flashing_power_state` - required; defines a power state the platform
     needs to be in for SPI flashing; supported values: `"S5"`, `"G3"`
+    + `discharge_psu` - optional; true or false (true by default), whether to
+    discharge PSU after powering it off.
+
+- `pwr_led`, optional, a DUT without it is treated as `active high`:
+
+    + `polarity` - required, power LED GPIO polarity, `"active high"` or
+    `"active low"`. Active low means the DUT is on when the GPIO is low.
 
 - `reset_cmos`: - optional; true or false (false by default), whether CMOS reset
   is required after flashing.
@@ -454,18 +466,26 @@ uv tool install --force --editable .
 Every `osfv_cli` call then runs the files in the repository. Run `make install`
 to go back to a regular installation.
 
-## Tests
+Make sure to install `pre-commit` and its git hooks before committing any
+changes:
 
-OSFV CLI tests can be found in the `test` directory.
-The tests are written in [Robot Framework](https://robotframework.org/),
+```sh
+uv tool install pre-commit
+pre-commit install
+```
 
 ### Dependencies
 
-Install the test dependencies:
+Before starting development make sure to install `dev` and `test` dependencies
 
 ```shell
-uv sync --group test
+uv sync --all-groups
 ```
+
+### Tests
+
+OSFV CLI tests can be found in the `test` directory.
+The tests are written in [Robot Framework](https://robotframework.org/),
 
 ### Required configs
 
@@ -483,3 +503,35 @@ When all the prerequisites are met, the test can be run:
 ```shell
 uv run robot test
 ```
+
+### Model schema
+
+We are using
+[model_schema.yml](./src/osfv/models/schema/model_schema.yml) as our
+main YAML schema for flashing configuration. From this schema
+a [Python datamodel](./src/osfv/libs/models_gen.py) is generated and used
+in Python code and by type checker.
+
+After modifying the schema, regenerate the Python one via:
+
+```sh
+make generate-model
+```
+
+and make sure all checks still pass after schema change:
+
+- Validate models with new schema
+
+    ```sh
+    make validate-schema
+    ```
+
+- Python linters and type checkers
+
+    ```sh
+    uv run ruff check
+    uv run ruff format --check
+    uv run ty check
+    ```
+
+You can also run `pre-commit run -a` to run all checks (and more) automatically.

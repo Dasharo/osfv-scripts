@@ -1,5 +1,7 @@
 import time
+from typing import ClassVar
 
+from osfv.libs.models_gen import Polarity
 from osfv.libs.rte import (
     RTE,
     PowerStateTimeout,
@@ -48,7 +50,7 @@ class SPIMuxRTE(RTE):
     GPIO_MUX_SELECT = 16  # 2:1 mux select
     GPIO_PWR_LED = 17  # DUT power LED readback
 
-    GPIO_CONFIG_PINS = {
+    GPIO_CONFIG_PINS: ClassVar[dict[str, str]] = {
         **RTE.GPIO_CONFIG_PINS,
         "mux_enable": "GPIO_MUX_ENABLE",
         "mux_select": "GPIO_MUX_SELECT",
@@ -73,8 +75,11 @@ class SPIMuxRTE(RTE):
     # Mux branch, the `mux` id a model config gives a flash, to the select level
     # routing to it and the attribute holding its load-switch pin. The levels
     # come from the mux part, so unlike the pins they are not configurable.
-    MUX_BRANCH_SELECT = {1: "low", 2: "high"}
-    MUX_BRANCH_POWER_PIN = {1: "GPIO_SPI_1_POWER", 2: "GPIO_SPI_2_POWER"}
+    MUX_BRANCH_SELECT: ClassVar[dict[int, str]] = {1: "low", 2: "high"}
+    MUX_BRANCH_POWER_PIN: ClassVar[dict[int, str]] = {
+        1: "GPIO_SPI_1_POWER",
+        2: "GPIO_SPI_2_POWER",
+    }
 
     # Branch the mux select rests on while idle. Resting it on SPI_2 holds that
     # flash's owner off even with the mux disabled, which on a BenchRack freezes
@@ -172,7 +177,7 @@ class SPIMuxRTE(RTE):
             exist on this RTE.
         """
         flash = self.flash_target_data(target)
-        branch = flash.get("mux")
+        branch = flash.mux
         if branch not in self.mux_branches:
             raise UnknownMuxBranch(
                 f"The '{target or self.flash_target}' flash is on mux branch "
@@ -210,8 +215,7 @@ class SPIMuxRTE(RTE):
         """
         self.ensure_idle()
         state = self.gpio_get(self.GPIO_PWR_LED)
-        polarity = self.dut_data.get("pwr_led", {}).get("polarity")
-        if polarity == "active low":
+        if self.dut_data.pwr_led.polarity == Polarity.active_low:
             state = "low" if state == "high" else "high"
         return self.PSU_STATE_ON if state == "high" else self.PSU_STATE_OFF
 
@@ -282,7 +286,7 @@ class SPIMuxRTE(RTE):
         """
         target = self.flash_target
         flash = self.flash_target_data()
-        voltage = flash["voltage"]
+        voltage = flash.voltage
         if voltage == "1.8V":
             voltage_state = "high-z"
         elif voltage == "3.3V":
@@ -290,13 +294,13 @@ class SPIMuxRTE(RTE):
         else:
             raise SPIWrongVoltage
         branch = self.mux_branch()
-        supply = flash.get("power", True)
+        supply = flash.power
 
         # Never trust the state an earlier run left behind.
         self.park()
 
         print(
-            f"Routing the SPI bus to the {target} flash on SPI_{flash['mux']} "
+            f"Routing the SPI bus to the {target} flash on SPI_{flash.mux} "
             f"(mux select {branch['select']}, {voltage}, "
             f"{'RTE-supplied' if supply else 'board-supplied'})..."
         )
@@ -376,7 +380,7 @@ class SPIMuxRTE(RTE):
         if power_state == "G3":
             print("Removing mains to put the DUT into G3...")
             self.psu_off()
-            if self.dut_data["pwr_ctrl"].get("discharge_psu", True):
+            if self.dut_data.pwr_ctrl.discharge_psu:
                 self.discharge_psu()
 
         self.spi_enable()

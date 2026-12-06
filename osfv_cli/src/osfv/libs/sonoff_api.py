@@ -3,6 +3,8 @@ import time
 
 import requests
 
+logger = logging.getLogger(__name__)
+
 # Healthy Sonoffs answer within ~0.3 s (worst seen ~3.5 s), ones on a poor
 # Wi-Fi link within ~12 s. Without a timeout a response stalled mid-body
 # blocks forever, so bound every request and retry; the commands are
@@ -31,9 +33,7 @@ class SonoffDevice:
         url = f"http://{self.sonoff_ip}{endpoint}"
         for attempt in range(1, SONOFF_RETRIES + 1):
             try:
-                response = requests.request(
-                    method, url, timeout=SONOFF_TIMEOUT
-                )
+                response = requests.request(method, url, timeout=SONOFF_TIMEOUT)
                 # Raise an exception for 4xx and 5xx status codes
                 response.raise_for_status()
                 return response
@@ -41,7 +41,7 @@ class SonoffDevice:
                 requests.exceptions.ConnectionError,
                 requests.exceptions.Timeout,
             ) as e:
-                logging.warning(
+                logger.warning(
                     f"Sonoff {method} {url} failed "
                     f"(attempt {attempt}/{SONOFF_RETRIES}): {e}"
                 )
